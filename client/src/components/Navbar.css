@@ -1,0 +1,75 @@
+/* Reset */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  
+  .navbar {
+    background-color: white;
+    color: #222;
+    padding: 1.2rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  
+  .navbar-logo {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #1a1a1a;
+   
+  }
+  
+  .navbar-links {
+    list-style: none;
+    display: flex;
+    gap: 1.5rem;
+  }
+  
+  .navbar-links a {
+    text-decoration: none;
+    font-size: 1rem;
+    color: #444;
+    font-weight: 500;
+    transition: color 0.3s ease;
+  }
+  
+  .navbar-links a:hover {
+    color: #0078ff;
+  }
+  
+  .navbar-buttons .btn {
+    margin-left: 1rem;
+    padding: 0.6rem 1.2rem;
+    border: none;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  
+  .btn.login {
+    background-color: transparent;
+    color: #0078ff;
+    border: 2px solid #0078ff;
+  }
+  
+  .btn.login:hover {
+    background-color: #0078ff;
+    color: white;
+  }
+  
+  .btn.signup {
+    background-color: #fdd835;
+    color: #000;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+  
+  .btn.signup:hover {
+    background-color: #fbc02d;
+  }
+  
