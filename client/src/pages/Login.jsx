@@ -1,56 +1,169 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx'; // ✅ import useAuth to update context
+import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import campusLogo from '../assets/campusconnect_logo.png';
+import toast from 'react-hot-toast';
 
 function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
+  const [error, setError] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
   const navigate = useNavigate();
-  const { login } = useAuth(); // ✅ get login function from context
+  const { login } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
 
     try {
-      const res = await axios.post('http://localhost:5050/api/auth/login', form);
-      
-      // ✅ Save token and user to localStorage
+      const endpoint = isAdmin ? '/api/auth/admin-login' : '/api/auth/login';
+      const res = await axios.post(`http://localhost:5050${endpoint}`, form);
+
+      // Save token + user
       localStorage.setItem('token', res.data.token);
       localStorage.setItem('user', JSON.stringify(res.data.user));
 
-      // ✅ Update Auth Context immediately
       login(res.data.user);
-
-      // ✅ Redirect to feed
-      navigate('/feed');
+      
+      if (isAdmin) {
+        toast.success('✅ Admin login successful!');
+        navigate('/admin');
+      } else {
+        toast.success('✅ Login successful!');
+        navigate('/feed');
+      }
     } catch (err) {
-      alert('Login failed. Please check credentials.');
+      const errorMsg = err.response?.data?.error || 'Invalid email or password.';
+      setError(errorMsg);
+      toast.error(`❌ ${errorMsg}`);
       console.error('Login error:', err);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto p-6 mt-10 bg-white shadow rounded-xl">
-      <h2 className="text-2xl font-semibold mb-4">Login</h2>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <input
-          type="email"
-          placeholder="Email"
-          className="w-full border p-2"
-          required
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
+    <div className="min-h-screen flex bg-gradient-to-br from-blue-500 via-blue-600 to-purple-700 px-4">
+
+      {/* LEFT SIDE — IMAGE */}
+      <div className="hidden md:flex flex-1 items-center justify-center">
+        <img
+          src={campusLogo}
+          alt="CampusConnect Logo"
+          className="w-96 h-96 object-contain rounded-full drop-shadow-2xl"
         />
-        <input
-          type="password"
-          placeholder="Password"
-          className="w-full border p-2"
-          required
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-        />
-        <button className="bg-blue-600 text-white py-2 px-4 w-full rounded">
-          Login
-        </button>
-      </form>
+      </div>
+
+      {/* RIGHT SIDE — LOGIN CARD */}
+      <div className="flex-1 flex items-center justify-center">
+        <div className="w-full max-w-xl bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden">
+
+          {/* Header */}
+          <div className="h-28 bg-gradient-to-r from-white/60 to-white/20 flex items-center px-8">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-md">
+                CC
+              </div>
+              <span className="text-xl font-semibold text-gray-800">
+                CampusConnect
+              </span>
+            </div>
+          </div>
+
+          {/* Form Section */}
+          <div className="px-8 pb-8 pt-6">
+            <h2 className="text-2xl font-bold text-gray-900">Welcome Back</h2>
+            <p className="text-sm text-gray-500 mt-1">Login to your account</p>
+
+            {/* Admin Toggle */}
+            <div className="flex items-center gap-3 my-4 p-3 bg-blue-50 rounded-lg">
+              <input
+                type="checkbox"
+                id="adminToggle"
+                checked={isAdmin}
+                onChange={(e) => setIsAdmin(e.target.checked)}
+                className="h-4 w-4 text-blue-600 cursor-pointer"
+              />
+              <label htmlFor="adminToggle" className="text-sm font-medium text-gray-700 cursor-pointer">
+                Login as Admin
+              </label>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 mt-6">
+
+              {error && (
+                <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                  {error}
+                </div>
+              )}
+
+              {/* Email */}
+              <div className="relative">
+                <span className="absolute inset-y-0 left-3 flex items-center text-blue-500 text-lg">
+                  📧
+                </span>
+                <input
+                  type="email"
+                  placeholder="Email"
+                  required
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full pl-10 pr-3 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm placeholder-gray-400 shadow-sm"
+                />
+              </div>
+
+              {/* Password */}
+              <div className="relative">
+                <span className="absolute inset-y-0 left-3 flex items-center text-blue-500 text-lg">
+                  🔒
+                </span>
+                <input
+                  type="password"
+                  placeholder="Password"
+                  required
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  className="w-full pl-10 pr-3 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm placeholder-gray-400 shadow-sm"
+                />
+              </div>
+
+              {/* Login Button */}
+              <button
+                className="w-full bg-blue-600 text-white py-3 rounded-full text-sm font-semibold shadow-md hover:bg-blue-700 transition-transform hover:-translate-y-0.5"
+              >
+                {isAdmin ? '🔐 Admin Login' : 'Login'}
+              </button>
+            </form>
+
+            {/* Divider */}
+            <div className="flex items-center my-5">
+              <div className="flex-1 h-px bg-gray-200" />
+              <span className="text-xs text-gray-400 px-2">or continue with</span>
+              <div className="flex-1 h-px bg-gray-200" />
+            </div>
+
+            {/* Social Buttons */}
+            <div className="flex justify-center gap-4">
+              <button className="h-10 w-10 rounded-full border border-gray-200 flex items-center justify-center text-xl bg-white shadow-sm">
+                G
+              </button>
+              <button className="h-10 w-10 rounded-full border border-gray-200 flex items-center justify-center text-xl bg-white shadow-sm">
+                f
+              </button>
+              <button className="h-10 w-10 rounded-full border border-gray-200 flex items-center justify-center text-xl bg-white shadow-sm">
+                
+              </button>
+            </div>
+
+            {/* Signup Redirect */}
+            <p className="mt-6 text-center text-sm text-gray-500">
+              Don't have an account?{" "}
+              <Link to="/signup" className="text-blue-600 font-medium hover:underline">
+                Create account
+              </Link>
+            </p>
+          </div>
+
+        </div>
+      </div>
+
     </div>
   );
 }

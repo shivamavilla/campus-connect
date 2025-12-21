@@ -1,50 +1,177 @@
-import express from 'express';
-import mongoose from 'mongoose';
+import express from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { User, Admin } from "../models/User.js";
 
 const router = express.Router();
 
-// Define User schema and model here
-const userSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
-  createdAt: { type: Date, default: Date.now }
-});
-
-const User = mongoose.model('User', userSchema);
-
-// Signup route (PUT)
-router.post('/signup', async (req, res) => {
+/* =========================
+   SIGNUP ROUTE (USER ONLY)
+========================= */
+router.post("/signup", async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
+    // Check if user already exists
     const existingUser = await User.findOne({ email });
-    if (existingUser) return res.status(409).json({ message: "User already exists" });
+    if (existingUser)
+      return res.status(409).json({ message: "User already exists" });
 
-    const newUser = new User({ name, email, password });
+    // 🔐 Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const newUser = new User({
+      name,
+      email,
+      password: hashedPassword,
+      role: "user"
+    });
+
     await newUser.save();
 
-    res.status(201).json({ message: 'Signup successful', user: newUser });
+    // Generate JWT token
+    const token = jwt.sign(
+      { id: newUser._id, role: "user", email: newUser.email },
+      process.env.JWT_SECRET || "supersecretkey",
+      { expiresIn: "7d" }
+    );
+
+    res.status(201).json({
+      message: "Signup successful",
+      token,
+      user: {
+        id: newUser._id,
+        name: newUser.name,
+        email: newUser.email,
+        role: "user",
+      },
+    });
   } catch (err) {
-    console.error('Signup error:', err);
-    res.status(500).json({ error: 'Signup failed' });
+    console.error("Signup error:", err);
+    res.status(500).json({ error: "Signup failed" });
   }
 });
 
-// Login route (POST)
-router.post('/login', async (req, res) => {
+/* =========================
+   LOGIN ROUTE (USER)
+========================= */
+router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
     const user = await User.findOne({ email });
-    if (!user || user.password !== password) {
-      return res.status(401).json({ error: 'Invalid email or password' });
-    }
+    if (!user)
+      return res.status(401).json({ error: "Invalid email or password" });
 
-    res.status(200).json({ message: 'Login successful', user });
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch)
+      return res.status(401).json({ error: "Invalid email or password" });
+
+    // Generate JWT token
+    const token = jwt.sign(
+      { id: user._id, role: user.role, email: user.email },
+      process.env.JWT_SECRET || "supersecretkey",
+      { expiresIn: "7d" }
+    );
+
+    res.status(200).json({
+      message: "Login successful",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
   } catch (err) {
-    console.error('Login error:', err);
-    res.status(500).json({ error: 'Login failed' });
+    console.error("Login error:", err);
+    res.status(500).json({ error: "Login failed" });
+  }
+});
+
+/* =========================
+   ADMIN LOGIN ROUTE
+========================= */
+router.post("/admin-login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    const admin = await User.findOne({ email, role: "admin" });
+    if (!admin)
+      return res.status(401).json({ error: "Invalid admin credentials" });
+
+    const isMatch = await bcrypt.compare(password, admin.password);
+    if (!isMatch)
+      return res.status(401).json({ error: "Invalid admin credentials" });
+
+    // Generate JWT token
+    const token = jwt.sign(
+      { id: admin._id, role: "admin", email: admin.email },
+      process.env.JWT_SECRET || "supersecretkey",
+      { expiresIn: "7d" }
+    );
+
+    res.status(200).json({
+      message: "Admin login successful",
+      token,
+      user: {
+        id: admin._id,
+        name: admin.name,
+        email: admin.email,
+        role: "admin",
+      },
+    });
+  } catch (err) {
+    console.error("Admin login error:", err);
+    res.status(500).json({ error: "Admin login failed" });
+  }
+});
+
+/* =========================
+   ADMIN SIGNUP ROUTE (Create new admin)
+========================= */
+router.post("/admin-signup", async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    // Check if admin already exists
+    const existingAdmin = await User.findOne({ email, role: "admin" });
+    if (existingAdmin)
+      return res.status(409).json({ message: "Admin already exists" });
+
+    // 🔐 Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const newAdmin = new User({
+      name,
+      email,
+      password: hashedPassword,
+      role: "admin"
+    });
+
+    await newAdmin.save();
+
+    // Generate JWT token
+    const token = jwt.sign(
+      { id: newAdmin._id, role: "admin", email: newAdmin.email },
+      process.env.JWT_SECRET || "supersecretkey",
+      { expiresIn: "7d" }
+    );
+
+    res.status(201).json({
+      message: "Admin signup successful",
+      token,
+      user: {
+        id: newAdmin._id,
+        name: newAdmin.name,
+        email: newAdmin.email,
+        role: "admin",
+      },
+    });
+  } catch (err) {
+    console.error("Admin signup error:", err);
+    res.status(500).json({ error: "Admin signup failed" });
   }
 });
 

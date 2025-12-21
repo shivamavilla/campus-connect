@@ -11,12 +11,13 @@ export const AuthProvider = ({ children }) => {
 
   const login = (userData) => {
     localStorage.setItem('user', JSON.stringify(userData));
-    setUser(userData); // 👈 updates context
+    setUser(userData);
   };
 
   const logout = () => {
     localStorage.removeItem('user');
-    setUser(null); // 👈 clears context
+    localStorage.removeItem('token');
+    setUser(null);
   };
 
   return (

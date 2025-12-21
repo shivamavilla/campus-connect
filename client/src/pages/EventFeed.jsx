@@ -8,13 +8,14 @@ function EventFeed() {
   const [user, setUser] = useState(null);
   const [heartPop, setHeartPop] = useState(null);
   const [activeCommentEventId, setActiveCommentEventId] = useState(null);
-  const [commentTexts, setCommentTexts] = useState({}); // 🔥 Key = eventId
+  const [commentTexts, setCommentTexts] = useState({});
 
   const navigate = useNavigate();
 
   useEffect(() => {
     const token = localStorage.getItem('token');
     const storedUser = localStorage.getItem('user');
+
     if (!token || !storedUser) {
       navigate('/login');
       return;
@@ -63,26 +64,22 @@ function EventFeed() {
 
   const isLiked = (event) => user && event.likes.includes(user._id);
 
-  const handleCommentChange = (eventId, text) => {
-    setCommentTexts((prev) => ({ ...prev, [eventId]: text }));
-  };
-
   const handleCommentSubmit = async (eventId) => {
-    const token = localStorage.getItem('token');
-    const comment = commentTexts[eventId]?.trim();
-    if (!comment) return;
+    const text = commentTexts[eventId]?.trim();
+    if (!text) return;
 
+    const token = localStorage.getItem('token');
     try {
       const res = await axios.post(
         `http://localhost:5050/api/events/${eventId}/comment`,
-        { text: comment, userId: user._id },
+        { text, userId: user._id },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      const updatedEvent = res.data;
       setEvents((prev) =>
-        prev.map((e) => (e._id === eventId ? updatedEvent : e))
+        prev.map((event) => (event._id === eventId ? res.data : event))
       );
+
       setCommentTexts((prev) => ({ ...prev, [eventId]: '' }));
     } catch (err) {
       console.error('Error posting comment:', err);
@@ -90,89 +87,128 @@ function EventFeed() {
   };
 
   return (
-    <div className="px-4 py-8 max-w-6xl mx-auto">
-      <h2 className="text-3xl font-bold mb-6">📅 Event Feed</h2>
+    <div className="min-h-screen bg-gradient-to-b from-[#eef3fb] to-[#f7f9ff] px-4 sm:px-6 lg:px-10 py-6 sm:py-10">
 
-      <div className="grid gap-8 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+      {/* HEADER */}
+      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-8">
+        <div>
+          <p className="text-xs uppercase tracking-[0.25em] text-slate-400">Campus</p>
+          <h2 className="text-3xl sm:text-4xl font-semibold text-slate-900">Event Cards</h2>
+          <p className="text-sm text-slate-500 mt-1">Discover what’s happening around you today.</p>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs text-slate-500">
+          <span className="hidden sm:inline-block h-1 w-14 rounded-full bg-slate-300" />
+          <span>Up to date • {events.length} events</span>
+        </div>
+      </div>
+
+      {/* EVENTS GRID */}
+      <div className="max-w-6xl mx-auto grid gap-6 sm:gap-7 md:grid-cols-2 xl:grid-cols-3">
         {events.map((event, index) => (
           <motion.div
             key={event._id}
-            className="relative bg-white rounded-2xl shadow-md hover:shadow-xl border"
+            className="relative bg-white/90 rounded-[26px] shadow-md border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden"
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
+            transition={{ delay: index * 0.05 }}
           >
-            <div
-              onDoubleClick={() => handleLike(event._id)}
-              className="cursor-pointer relative"
-            >
+            {/* IMAGE */}
+            <div onDoubleClick={() => handleLike(event._id)} className="relative cursor-pointer group">
               <img
-                src={event.image ? `http://localhost:5050${event.image}` : '/fallback.jpg'}
+                src={
+                  event.image
+                    ? `http://localhost:5050${event.image}`
+                    : '/fallback.jpg'
+                }
                 alt={event.title}
-                className="w-full h-60 object-cover rounded-t-2xl"
+                className="w-full h-64 sm:h-60 object-cover"
               />
 
-<AnimatePresence>
-  {heartPop === event._id && (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.5 }}
-      animate={{ opacity: 1, scale: 2.5 }}  // 🚀 Bigger heart
-      exit={{ opacity: 0, scale: 0.5 }}
-      className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-red-600"
-      style={{ fontSize: '6rem' }}  // 💥 Make it large
-    >
-      ❤️
-    </motion.div>
-  )}
-</AnimatePresence>
-
-              <div className="p-4 space-y-2" onClick={() => navigate(`/events/${event._id}`)}>
-                <h3 className="text-xl font-semibold">{event.title}</h3>
-                <p className="text-sm text-gray-700 line-clamp-2">{event.description}</p>
-                {event.location && (
-                  <p className="text-sm text-blue-600 font-medium">📍 {event.location}</p>
+              {/* DOUBLE-TAP HEART */}
+              <AnimatePresence>
+                {heartPop === event._id && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.2 }}
+                    animate={{ opacity: 1, scale: 2.6 }}
+                    exit={{ opacity: 0, scale: 0.2 }}
+                    className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                  >
+                    <span className="text-red-500 text-6xl drop-shadow-xl">❤️</span>
+                  </motion.div>
                 )}
-                <p className="text-xs text-gray-400">
-                  Posted on: {new Date(event.date).toLocaleString()}
-                </p>
+              </AnimatePresence>
+            </div>
+
+            {/* CONTENT */}
+            <div className="px-5 pt-4 pb-3 cursor-pointer" onClick={() => navigate(`/events/${event._id}`)}>
+              <h3 className="text-lg sm:text-xl font-semibold text-slate-900">{event.title}</h3>
+              <p className="text-xs sm:text-sm text-slate-500 line-clamp-2">{event.description}</p>
+
+              <div className="flex items-center justify-between text-xs mt-2">
+                {event.location ? (
+                  <p className="flex items-center gap-1 text-sky-600 font-medium">
+                    <span className="text-base">📍</span>
+                    {event.location}
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <p className="text-slate-400">{new Date(event.date).toLocaleDateString()}</p>
               </div>
             </div>
 
-            <div className="px-4 pb-2 flex justify-between items-center text-gray-600 text-sm">
-              <button onClick={() => handleLike(event._id)} className="flex items-center gap-1">
-                <span>{isLiked(event) ? '❤️' : '🤍'}</span>
-                <span>{event.likes.length} Likes</span>
+            {/* ACTION ROW */}
+            <div className="px-5 pb-3 pt-1 flex items-center justify-between text-xs sm:text-sm text-slate-600">
+              <button onClick={() => handleLike(event._id)} className="flex items-center gap-1.5 rounded-full px-3 py-1 bg-slate-50 hover:bg-slate-100">
+                <span className="text-base">{isLiked(event) ? "❤️" : "🤍"}</span>
+                <span>{event.likes.length}</span>
               </button>
 
               <button
-                className="text-blue-500 text-xs"
+                className="flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-slate-50"
                 onClick={() =>
                   setActiveCommentEventId((prev) => (prev === event._id ? null : event._id))
                 }
               >
-                💬 {event.comments?.length || 0} Comments
+                💬 {event.comments?.length || 0}
               </button>
             </div>
 
-            {/* 🔽 Comments Section */}
+            {/* COMMENTS */}
             {activeCommentEventId === event._id && (
-              <div className="px-4 pb-4">
-                {event.comments?.slice(-2).map((c, i) => (
-                  <div key={i} className="text-sm text-gray-700 mb-1">
-                    💬 {c.text}
-                  </div>
-                ))}
+              <div className="px-5 pb-4 pt-1 space-y-2 bg-slate-50/60 border-t border-slate-100">
+                <div className="space-y-1 max-h-24 overflow-y-auto pr-1">
+                  {event.comments?.length ? (
+                    event.comments.slice(-2).map((c, i) => (
+                      <div key={i} className="text-xs sm:text-sm text-slate-700 bg-white rounded-xl px-3 py-1.5">
+                        💬 {c.text}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-[11px] text-slate-400">No comments yet.</p>
+                  )}
+                </div>
 
-                <input
-                  type="text"
-                  className="w-full border px-3 py-1 mt-2 rounded text-sm"
-                  placeholder="Write a comment..."
-                  value={commentTexts[event._id] || ''}
-                  onChange={(e) => handleCommentChange(event._id, e.target.value)}
-                  onKeyDown={(e) =>
-                    e.key === 'Enter' && handleCommentSubmit(event._id)
-                  }
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Write a comment..."
+                    value={commentTexts[event._id] || ""}
+                    onChange={(e) =>
+                      setCommentTexts((prev) => ({ ...prev, [event._id]: e.target.value }))
+                    }
+                    onKeyDown={(e) => e.key === 'Enter' && handleCommentSubmit(event._id)}
+                    className="flex-1 text-xs sm:text-sm border border-slate-200 bg-white rounded-full px-3 py-2 focus:ring-2 focus:ring-sky-200"
+                  />
+
+                  <button
+                    onClick={() => handleCommentSubmit(event._id)}
+                    className="h-9 px-4 rounded-full bg-sky-500 text-white text-xs font-medium hover:bg-sky-600"
+                  >
+                    Send
+                  </button>
+                </div>
               </div>
             )}
           </motion.div>

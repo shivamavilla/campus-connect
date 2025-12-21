@@ -5,7 +5,9 @@ import dotenv from 'dotenv';
 import multer from 'multer';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import jwt from 'jsonwebtoken';
 import authRoutes from './routes/auth.js';
+import User from './models/User.js';
 
 dotenv.config();
 const app = express();
@@ -22,6 +24,28 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// ✅ Authentication Middleware
+const verifyAdminToken = (req, res, next) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) {
+      return res.status(401).json({ error: 'No token provided. Admin access required.' });
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'supersecretkey');
+    
+    // Check if user is admin
+    if (decoded.role !== 'admin') {
+      return res.status(403).json({ error: 'Unauthorized: Admin access required.' });
+    }
+
+    req.user = decoded; // Attach user info to request
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Invalid token' });
+  }
+};
 
 // Multer config
 const storage = multer.diskStorage({
@@ -61,8 +85,8 @@ const Event = mongoose.model('Event', eventSchema);
 
 // ========== Routes ==========
 
-// ✅ Create Event
-app.post('/api/events', upload.single('image'), async (req, res) => {
+// ✅ Create Event (ADMIN ONLY)
+app.post('/api/events', verifyAdminToken, upload.single('image'), async (req, res) => {
   try {
     const { title, description, location } = req.body;
     const image = req.file ? `/uploads/${req.file.filename}` : '';
@@ -117,7 +141,6 @@ app.put('/api/events/:id/like', async (req, res) => {
 });
 
 // ✅ Comment on Event
-// Add in server.js
 app.post('/api/events/:id/comment', async (req, res) => {
   const { userId, text } = req.body;
 
@@ -139,8 +162,6 @@ app.post('/api/events/:id/comment', async (req, res) => {
     res.status(500).json({ error: 'Failed to post comment' });
   }
 });
-
-
 
 // ✅ Test Route
 app.get('/api/test', (req, res) => {
