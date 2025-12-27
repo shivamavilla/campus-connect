@@ -1,3 +1,12 @@
---> add a feature like what is the event happend on that     particular date
+--> add a feature like what is the event     happend on that     particular date
 
 --> Photos or videos related to that event can be stored in dB.
+
+---> search in feed so that they can search about some events 
+
+--> filters like they can see particularly in that date or in some timeline what are th events
+
+
+--> when we press on like we want to see who who are liked that event and what are the comments
+
+--> gas leakage detector without iot environment .. develop  a mobile app
