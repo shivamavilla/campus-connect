@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import Logo from "../assets/campusconnect_logo.png";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { user, login, logout } = useAuth();
+  const { user, login } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const navigate = useNavigate();
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -17,11 +16,8 @@ const Navbar = () => {
     }
   }, [user, login]);
 
-  const handleLogout = () => {
-    logout();
-    navigate("/");
-    setMenuOpen(false);
-  };
+  const displayName = user?.username ? `@${user.username}` : (user?.fullName || user?.name || '');
+  const profileImage = user?.profilePicture ? `http://localhost:5050${user.profilePicture}` : null;
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-40 shadow-md transition-colors ${isDark ? 'border-b border-gray-800' : 'bg-white'}`} style={{ backgroundColor: isDark ? '#000000' : 'white' }}>
@@ -53,11 +49,20 @@ const Navbar = () => {
               Feed
             </Link>
           </li>
-          <li>
-            <Link to="/admin" className={`transition ${isDark ? 'hover:text-blue-400' : 'hover:text-blue-600'}`}>
-              Admin
-            </Link>
-          </li>
+          {user?.role === 'admin' && (
+            <li>
+              <Link to="/admin" className={`transition ${isDark ? 'hover:text-blue-400' : 'hover:text-blue-600'}`}>
+                Admin
+              </Link>
+            </li>
+          )}
+          {user && (
+            <li>
+              <Link to="/profile" className={`transition ${isDark ? 'hover:text-blue-400' : 'hover:text-blue-600'}`}>
+                Profile
+              </Link>
+            </li>
+          )}
         </ul>
 
         {/* RIGHT SECTION */}
@@ -90,16 +95,16 @@ const Navbar = () => {
             </>
           ) : (
             <>
-              <span className={isDark ? 'text-gray-300' : 'text-slate-700'}>
-                👋 <span className="font-medium">{user.name}</span>
-              </span>
+              <Link to="/profile" className={`block ${isDark ? 'text-gray-300' : 'text-slate-700'}`} title="Profile">
+                {profileImage ? (
+                  <img src={profileImage} alt="Profile" className="h-9 w-9 rounded-full object-cover ring-2 ring-blue-500/70" />
+                ) : (
+                  <div className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-semibold ${isDark ? 'bg-[#1a1a1a] text-gray-200' : 'bg-slate-200 text-slate-700'}`}>
+                    {(displayName || 'U').slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+              </Link>
 
-              <button
-                onClick={handleLogout}
-                className="bg-red-500 text-white px-5 py-2 rounded-full shadow hover:bg-red-600 transition text-sm font-medium"
-              >
-                Logout
-              </button>
             </>
           )}
         </div>
@@ -137,11 +142,20 @@ const Navbar = () => {
                 Feed
               </Link>
             </li>
-            <li>
-              <Link to="/admin" onClick={() => setMenuOpen(false)}>
-                Admin
-              </Link>
-            </li>
+            {user?.role === 'admin' && (
+              <li>
+                <Link to="/admin" onClick={() => setMenuOpen(false)}>
+                  Admin
+                </Link>
+              </li>
+            )}
+            {user && (
+              <li>
+                <Link to="/profile" onClick={() => setMenuOpen(false)}>
+                  Profile
+                </Link>
+              </li>
+            )}
 
             {!user ? (
               <>
@@ -168,17 +182,9 @@ const Navbar = () => {
             ) : (
               <>
                 <li>
-                  👋 <span className="font-medium">{user.name}</span>
+                  👋 <span className="font-medium">{displayName}</span>
                 </li>
 
-                <li>
-                  <button
-                    onClick={handleLogout}
-                    className="bg-red-500 text-white px-5 py-2 rounded-full w-full shadow hover:bg-red-600 transition"
-                  >
-                    Logout
-                  </button>
-                </li>
               </>
             )}
           </ul>

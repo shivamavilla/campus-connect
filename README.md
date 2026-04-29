@@ -40,7 +40,8 @@ campusconnect/
 │   ├── uploads/                    # Event image storage
 │   ├── server.js                   # Main server file
 │   ├── package.json
-│   └── .env                        # Environment variables
+│   ├── .env.example                # Environment variables template
+│   └── .env                        # Local environment variables (ignored)
 │
 ├── client/                         # React + Vite Frontend
 │   ├── src/

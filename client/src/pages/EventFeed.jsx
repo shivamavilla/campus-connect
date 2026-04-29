@@ -1,15 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext.jsx';
+import LikeableMedia from '../components/LikeableMedia.jsx';
+
+const MotionCard = motion.div;
 
 function EventFeed() {
   const [events, setEvents] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [user, setUser] = useState(null);
-  const [heartPop, setHeartPop] = useState(null);
   const [activeCommentEventId, setActiveCommentEventId] = useState(null);
   const [commentTexts, setCommentTexts] = useState({});
+  const [bouncingLikeEventId, setBouncingLikeEventId] = useState(null);
   const { isDark } = useTheme();
 
   const navigate = useNavigate();
@@ -33,38 +37,78 @@ function EventFeed() {
       .catch((err) => console.error('Error fetching events:', err));
   }, [navigate]);
 
-  const handleLike = async (eventId) => {
+  const getUserId = () => user?.id || user?._id;
+
+  const likesContainUser = (likes, userId) =>
+    likes.some((id) => String(id) === String(userId));
+
+  const handleLike = async (eventId, nextLiked = null) => {
     const token = localStorage.getItem('token');
-    const userId = user._id;
+    const userId = getUserId();
+    if (!userId) return;
+
+    const targetEvent = events.find((event) => event._id === eventId);
+    if (!targetEvent) return;
+
+    const currentlyLiked = likesContainUser(targetEvent.likes, userId);
+    const resolvedNextLiked = typeof nextLiked === 'boolean' ? nextLiked : !currentlyLiked;
+    if (currentlyLiked === resolvedNextLiked) return;
+
+    const previousLikes = targetEvent.likes;
 
     try {
-      await axios.put(
+      setEvents((prev) =>
+        prev.map((event) => {
+          if (event._id !== eventId) return event;
+          return {
+            ...event,
+            likes: resolvedNextLiked
+              ? [...event.likes, userId]
+              : event.likes.filter((id) => String(id) !== String(userId)),
+          };
+        })
+      );
+
+      const res = await axios.put(
         `http://localhost:5050/api/events/${eventId}/like`,
-        { userId },
+        {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      setEvents((prev) =>
-        prev.map((event) =>
-          event._id === eventId
-            ? {
-                ...event,
-                likes: event.likes.includes(userId)
-                  ? event.likes.filter((id) => id !== userId)
-                  : [...event.likes, userId],
-              }
-            : event
-        )
-      );
+      // Keep local state in sync with backend-populated likes list.
+      if (Array.isArray(res.data?.likes)) {
+        setEvents((prev) =>
+          prev.map((event) =>
+            event._id === eventId
+              ? { ...event, likes: res.data.likes }
+              : event
+          )
+        );
+      }
 
-      setHeartPop(eventId);
-      setTimeout(() => setHeartPop(null), 600);
+      if (resolvedNextLiked) {
+        setBouncingLikeEventId(eventId);
+        setTimeout(() => setBouncingLikeEventId(null), 300);
+      }
     } catch (err) {
+      setEvents((prev) =>
+        prev.map((event) => {
+          if (event._id !== eventId) return event;
+          return {
+            ...event,
+            likes: previousLikes,
+          };
+        })
+      );
       console.error('Error liking event:', err);
     }
   };
 
-  const isLiked = (event) => user && event.likes.includes(user._id);
+  const isLiked = (event) => {
+    const userId = getUserId();
+    if (!userId) return false;
+    return likesContainUser(event.likes, userId);
+  };
 
   const handleCommentSubmit = async (eventId) => {
     const text = commentTexts[eventId]?.trim();
@@ -74,12 +118,14 @@ function EventFeed() {
     try {
       const res = await axios.post(
         `http://localhost:5050/api/events/${eventId}/comment`,
-        { text, userId: user._id },
+        { text, userId: getUserId() },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
       setEvents((prev) =>
-        prev.map((event) => (event._id === eventId ? res.data : event))
+        prev.map((event) => (
+          event._id === eventId ? { ...event, comments: res.data } : event
+        ))
       );
 
       setCommentTexts((prev) => ({ ...prev, [eventId]: '' }));
@@ -87,6 +133,23 @@ function EventFeed() {
       console.error('Error posting comment:', err);
     }
   };
+
+  const filteredEvents = events.filter((event) => {
+    const query = searchTerm.trim().toLowerCase();
+    if (!query) return true;
+
+    const searchable = [
+      event.title,
+      event.description,
+      event.location,
+      new Date(event.date).toLocaleDateString(),
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    return searchable.includes(query);
+  });
 
   return (
     <div className={`min-h-screen px-4 sm:px-6 lg:px-10 py-6 sm:py-10 transition-colors ${isDark ? 'bg-black' : 'bg-gradient-to-b from-[#eef3fb] to-[#f7f9ff]'}`}>
@@ -101,14 +164,27 @@ function EventFeed() {
 
         <div className={`flex items-center gap-3 text-xs ${isDark ? 'text-gray-500' : 'text-slate-500'}`}>
           <span className={`hidden sm:inline-block h-1 w-14 rounded-full ${isDark ? 'bg-gray-700' : 'bg-slate-300'}`} />
-          <span>Up to date • {events.length} events</span>
+          <span>Up to date • {filteredEvents.length} events</span>
+        </div>
+      </div>
+
+      <div className="max-w-6xl mx-auto mb-6">
+        <div className={`flex items-center gap-2 rounded-2xl border px-4 py-3 ${isDark ? 'bg-[#101010] border-gray-800' : 'bg-white border-slate-200'}`}>
+          <span className={`${isDark ? 'text-gray-500' : 'text-slate-400'}`}>🔍</span>
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search events by title, location, or date..."
+            className={`w-full bg-transparent outline-none text-sm ${isDark ? 'text-white placeholder-gray-500' : 'text-slate-900 placeholder-slate-400'}`}
+          />
         </div>
       </div>
 
       {/* EVENTS GRID */}
       <div className="max-w-6xl mx-auto grid gap-6 sm:gap-7 md:grid-cols-2 xl:grid-cols-3">
-        {events.map((event, index) => (
-          <motion.div
+        {filteredEvents.map((event, index) => (
+          <MotionCard
             key={event._id}
             className={`relative rounded-[26px] shadow-md border hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden ${isDark ? 'bg-[#111111] border-gray-800' : 'bg-white/90 border-slate-100'}`}
             initial={{ opacity: 0, y: 40 }}
@@ -116,31 +192,17 @@ function EventFeed() {
             transition={{ delay: index * 0.05 }}
           >
             {/* IMAGE */}
-            <div onDoubleClick={() => handleLike(event._id)} className="relative cursor-pointer group">
-              <img
-                src={
-                  event.image
-                    ? `http://localhost:5050${event.image}`
-                    : '/fallback.jpg'
-                }
-                alt={event.title}
-                className="w-full h-64 sm:h-60 object-cover"
-              />
-
-              {/* DOUBLE-TAP HEART */}
-              <AnimatePresence>
-                {heartPop === event._id && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.2 }}
-                    animate={{ opacity: 1, scale: 2.6 }}
-                    exit={{ opacity: 0, scale: 0.2 }}
-                    className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                  >
-                    <span className="text-red-500 text-6xl drop-shadow-xl">❤️</span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <LikeableMedia
+              src={
+                event.image
+                  ? `http://localhost:5050${event.image}`
+                  : '/fallback.jpg'
+              }
+              alt={event.title}
+              imageClassName="w-full h-64 sm:h-60 object-cover"
+              onSingleTap={() => navigate(`/events/${event._id}`)}
+              onDoubleTap={() => handleLike(event._id, true)}
+            />
 
             {/* CONTENT */}
             <div className="px-5 pt-4 pb-3 cursor-pointer" onClick={() => navigate(`/events/${event._id}`)}>
@@ -163,7 +225,7 @@ function EventFeed() {
             {/* ACTION ROW */}
             <div className={`px-5 pb-3 pt-1 flex items-center justify-between text-xs sm:text-sm ${isDark ? 'text-gray-400' : 'text-slate-600'}`}>
               <button onClick={() => handleLike(event._id)} className={`flex items-center gap-1.5 rounded-full px-3 py-1 transition ${isDark ? 'bg-[#1a1a1a] hover:bg-[#222222]' : 'bg-slate-50 hover:bg-slate-100'}`}>
-                <span className="text-base">{isLiked(event) ? "❤️" : "🤍"}</span>
+                <span className={`text-2xl leading-none like-button-heart ${bouncingLikeEventId === event._id ? 'is-bouncing' : ''}`}>{isLiked(event) ? "❤️" : "🤍"}</span>
                 <span>{event.likes.length}</span>
               </button>
 
@@ -213,9 +275,14 @@ function EventFeed() {
                 </div>
               </div>
             )}
-          </motion.div>
+          </MotionCard>
         ))}
       </div>
+      {filteredEvents.length === 0 && (
+        <div className={`max-w-6xl mx-auto mt-8 text-center text-sm ${isDark ? 'text-gray-500' : 'text-slate-500'}`}>
+          No events found for "{searchTerm}".
+        </div>
+      )}
     </div>
   );
 }

@@ -5,17 +5,37 @@ import { User, Admin } from "../models/User.js";
 
 const router = express.Router();
 
+const formatUserPayload = (userDoc) => ({
+  id: userDoc._id,
+  name: userDoc.name,
+  email: userDoc.email,
+  role: userDoc.role,
+  username: userDoc.username || "",
+  fullName: userDoc.fullName || userDoc.name || "",
+  bio: userDoc.bio || "",
+  website: userDoc.website || "",
+  category: userDoc.category || "",
+  profilePicture: userDoc.profilePicture || "",
+});
+
 /* =========================
    SIGNUP ROUTE (USER ONLY)
 ========================= */
 router.post("/signup", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, username } = req.body;
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser)
       return res.status(409).json({ message: "User already exists" });
+
+    if (username) {
+      const existingUsername = await User.findOne({ username: username.toLowerCase() });
+      if (existingUsername) {
+        return res.status(409).json({ message: "Username already taken" });
+      }
+    }
 
     // 🔐 Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -24,6 +44,8 @@ router.post("/signup", async (req, res) => {
       name,
       email,
       password: hashedPassword,
+      username: username ? username.toLowerCase() : undefined,
+      fullName: name,
       role: "user"
     });
 
@@ -39,12 +61,7 @@ router.post("/signup", async (req, res) => {
     res.status(201).json({
       message: "Signup successful",
       token,
-      user: {
-        id: newUser._id,
-        name: newUser.name,
-        email: newUser.email,
-        role: "user",
-      },
+      user: formatUserPayload(newUser),
     });
   } catch (err) {
     console.error("Signup error:", err);
@@ -77,12 +94,7 @@ router.post("/login", async (req, res) => {
     res.status(200).json({
       message: "Login successful",
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: formatUserPayload(user),
     });
   } catch (err) {
     console.error("Login error:", err);
@@ -115,12 +127,7 @@ router.post("/admin-login", async (req, res) => {
     res.status(200).json({
       message: "Admin login successful",
       token,
-      user: {
-        id: admin._id,
-        name: admin.name,
-        email: admin.email,
-        role: "admin",
-      },
+      user: formatUserPayload(admin),
     });
   } catch (err) {
     console.error("Admin login error:", err);
@@ -133,12 +140,19 @@ router.post("/admin-login", async (req, res) => {
 ========================= */
 router.post("/admin-signup", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, username } = req.body;
 
     // Check if admin already exists
     const existingAdmin = await User.findOne({ email, role: "admin" });
     if (existingAdmin)
       return res.status(409).json({ message: "Admin already exists" });
+
+    if (username) {
+      const existingUsername = await User.findOne({ username: username.toLowerCase() });
+      if (existingUsername) {
+        return res.status(409).json({ message: "Username already taken" });
+      }
+    }
 
     // 🔐 Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -147,6 +161,8 @@ router.post("/admin-signup", async (req, res) => {
       name,
       email,
       password: hashedPassword,
+      username: username ? username.toLowerCase() : undefined,
+      fullName: name,
       role: "admin"
     });
 
@@ -162,12 +178,7 @@ router.post("/admin-signup", async (req, res) => {
     res.status(201).json({
       message: "Admin signup successful",
       token,
-      user: {
-        id: newAdmin._id,
-        name: newAdmin.name,
-        email: newAdmin.email,
-        role: "admin",
-      },
+      user: formatUserPayload(newAdmin),
     });
   } catch (err) {
     console.error("Admin signup error:", err);

@@ -9,6 +9,7 @@ import EventFeed from './pages/EventFeed';
 import Navbar from './components/Navbar';
 import EventDetails from './pages/EventDetails';
 import Signup from './pages/Signup';
+import Profile from './pages/Profile';
 function App() {
   return (
     <Router>
@@ -23,6 +24,7 @@ function App() {
           <Route path="/signup" element={<Signup />} />
           <Route path="/feed" element={<EventFeed />} />
           <Route path="/events/:id" element={<EventDetails />} />
+          <Route path="/profile" element={<Profile />} />
         </Routes>
       </div>
     </Router>

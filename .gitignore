@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Editor/Swap files
+*.swp
+*.swo
+*.swn
+*.tmp
+*.bak
+*.orig
+.all.swp
+
+# Node
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+
+# Env (keep examples)
+.env
+.env.*
+!.env.example
+
+# Backend
+campusconnect-backend/node_modules/
+campusconnect-backend/uploads/*
+!campusconnect-backend/uploads/.gitkeep
+
+# Frontend
+client/node_modules/
+client/dist/

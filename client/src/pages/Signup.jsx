@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 function Signup() {
   const [form, setForm] = useState({
     name: "",
+    username: "",
     email: "",
     password: "",
   });
@@ -116,6 +117,17 @@ function Signup() {
               name="name"
               placeholder="Full Name"
               value={form.name}
+              onChange={handleChange}
+              required
+              className={`w-full py-3 px-4 rounded-xl border shadow-sm focus:ring-2 focus:ring-blue-500 outline-none text-sm transition-colors ${isDark ? 'bg-[#1a1a1a] border-gray-700 text-white placeholder-gray-500' : 'border-gray-300'}`}
+            />
+
+            {/* Username */}
+            <input
+              type="text"
+              name="username"
+              placeholder="Username (e.g. john.doe)"
+              value={form.username}
               onChange={handleChange}
               required
               className={`w-full py-3 px-4 rounded-xl border shadow-sm focus:ring-2 focus:ring-blue-500 outline-none text-sm transition-colors ${isDark ? 'bg-[#1a1a1a] border-gray-700 text-white placeholder-gray-500' : 'border-gray-300'}`}

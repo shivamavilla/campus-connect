@@ -1,4 +1,4 @@
---> add a feature like what is the event     happend on that     particular date
+--> add a feature like what is the event  happend on that particular date
 
 --> Photos or videos related to that event can be stored in dB.
 
